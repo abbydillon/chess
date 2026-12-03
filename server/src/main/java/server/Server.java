@@ -11,6 +11,8 @@ import service.exception.IncorrectCredentialsException;
 import dataaccess.sql.SqlGameDAO;
 import dataaccess.sql.SqlAuthDAO;
 import dataaccess.sql.SqlUserDAO;
+import websocket.commands.UserGameCommand;
+import websocket.messages.ErrorMessages;
 
 public class Server {
 
@@ -38,6 +40,7 @@ public class Server {
         registerClearEndpoint(clearing);
         registerUserEndpoints(userService, serializer);
         registerGameEndpoints(gameService, serializer);
+        registerWebsocketEndpoint(serializer);
     }
 
     private void registerClearEndpoint(Clear clearing) {
@@ -174,6 +177,25 @@ public class Server {
                 ctx.status(500);
                 ctx.result("{\"message\":\"Error: " + exception.getMessage() + "\"}");
             }
+        });
+    }
+
+    private void registerWebsocketEndpoint(Gson serializer) {
+        javalin.ws("/ws", ws -> {ws.onConnect(ctx -> System.out.println("Websocket is connected."));
+        ws.onMessage(ctx -> {
+
+            try {
+                UserGameCommand command = serializer.fromJson(ctx.message(), UserGameCommand.class);
+                System.out.println(command.getCommandType());
+
+            } catch (Exception e) {
+                ErrorMessages error = new ErrorMessages("Error ->  incorrect command.");
+                ctx.send(serializer.toJson(error));
+            }
+        });
+
+        ws.onClose(ctx -> {System.out.println("Websocket  disconnected.");
+        });
         });
     }
 
