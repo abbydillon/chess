@@ -151,6 +151,7 @@ public class ClientMain implements ServerMessageObserver {
             case "move" -> makeMove(pieces);
             case "leave" -> leaveGame();
             case "resign" -> resignGame();
+            case "highlight" -> highlight();
             default -> System.out.println("Try another input command.");
         }
     }
