@@ -166,4 +166,17 @@ public class ServerFacade {
         MakeMoveCommand command = new MakeMoveCommand(authToken, gameID, move);
         websocket.send(command);
     }
+
+    public void leaveGame(String authToken, int gameID) throws IOException {
+        UserGameCommand command  = new UserGameCommand(UserGameCommand.CommandType.LEAVE, authToken, gameID);
+
+        websocket.send(command);
+        websocket.close();
+        websocket = null;
+    }
+
+    public void resignGame(String authToken, int gameID) throws IOException {
+        UserGameCommand command = new UserGameCommand(UserGameCommand.CommandType.RESIGN, authToken, gameID);
+        websocket.send(command);
+    }
 }

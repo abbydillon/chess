@@ -37,10 +37,13 @@ public class WSGameHandler {
                     makeMove(makeMoveCommand, session);
                 }
 
+                case LEAVE -> leave(command, session);
+
+                case RESIGN -> resign(command, session);
+
                 default -> sendError(session, "The command  was not implemented");
             }
         }  catch (Exception exception) {
-            exception.printStackTrace();
             sendError(session, "Not able to do command.");
         }
     }
@@ -161,6 +164,83 @@ public class WSGameHandler {
         NotificationMessage notif = new NotificationMessage(username + " moved from "  + move);
 
         connections.broadcast(game.gameID(), username, serializer.toJson(notif));
+    }
+
+    private void leave(UserGameCommand command, Session session) throws Exception {
+        AuthData authData = authDAO.getAuth(command.getAuthToken());
+
+        if (authData == null) {
+            sendError(session, "Invalid auth token");
+            return;
+        }
+
+        if(command.getGameID() == null) {
+            sendError(session, "Invalid game ID");
+            return;
+        }
+
+        GameData game = gameDAO.getGame(command.getGameID());
+
+        if(game == null) {
+            sendError(session, "Game doesn't exist.");
+            return;
+        }
+
+        String username = authData.username();
+
+        if (username.equals(game.whiteUsername())) {
+            gameDAO.updateGame(new GameData(game.gameID(), null, game.blackUsername(), game.gameName(), game.game()));
+        }   else if (username.equals(game.blackUsername())) {
+            gameDAO.updateGame(new GameData(game.gameID(), game.whiteUsername(), null,
+                    game.gameName(), game.game()));
+        }
+
+        connections.removeConnection(game.gameID(), username);
+
+        NotificationMessage notif = new NotificationMessage("Player " + username +  " has left the game.");
+
+        connections.broadcast(game.gameID(), username,  serializer.toJson(notif));
+    }
+
+    private void resign(UserGameCommand command, Session session) throws Exception {
+        AuthData authData = authDAO.getAuth(command.getAuthToken());
+
+        if (authData == null) {
+            sendError(session, "Invalid auth token");
+            return;
+        }
+
+        if(command.getGameID() == null) {
+            sendError(session, "Invalid game ID");
+            return;
+        }
+
+        GameData game = gameDAO.getGame(command.getGameID());
+
+        if(game == null) {
+            sendError(session, "Game doesn't exist.");
+            return;
+        }
+
+        String username = authData.username();
+
+        if (!username.equals(game.whiteUsername()) && !username.equals(game.blackUsername())) {
+            sendError(session, "A game observer can't resign");
+            return;
+        }
+
+        ChessGame chessGame  = game.game();
+
+        if (chessGame.isGameOver()) {
+            sendError(session, "The game is over");
+            return;
+        }
+
+        chessGame.setGameOver(true);
+        gameDAO.updateGame(game);
+
+        NotificationMessage notif = new NotificationMessage("Player " + username + " resigned from the game. Gave over!");
+        connections.broadcast(game.gameID(), null, serializer.toJson(notif));
     }
 
     private void sendError(Session session, String message) throws IOException {

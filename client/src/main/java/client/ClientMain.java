@@ -149,6 +149,8 @@ public class ClientMain implements ServerMessageObserver {
             case "help" -> printGameplayHelp();
             case "redraw" -> redrawBoard();
             case "move" -> makeMove(pieces);
+            case "leave" -> leaveGame();
+            case "resign" -> resignGame();
             default -> System.out.println("Try another input command.");
         }
     }
@@ -223,6 +225,42 @@ public class ClientMain implements ServerMessageObserver {
         }
 
         return null;
+    }
+
+    private void leaveGame() {
+        try {
+            facade.leaveGame(authToken, currentGameID);
+
+            currentGameID = 0;
+            currentGame = null;
+            playerColor = null;
+            state = State.SIGNEDIN;
+
+            System.out.println("You have left the game");
+        } catch (Exception exc) {
+            System.out.println("Not able to leave the game");
+        }
+    }
+
+    private void resignGame() {
+        if ("OBSERVER".equals(playerColor)) {
+            System.out.println("Game observers can't resign from the game");
+            return;
+        }
+
+        System.out.println("Confirm you want tto resign: 'yes' or 'no'");
+
+        if(!scanner.nextLine().trim().equals("yes")) {
+            System.out.println("Resign attempt cancelled");
+            return;
+        }
+
+        try {
+            facade.resignGame(authToken, currentGameID);
+        }  catch (Exception exc) {
+            System.out.println("Not able to resign");
+        }
+
     }
 
     private void createGame (String[] loginPieces) {
