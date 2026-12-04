@@ -2,13 +2,16 @@ package client;
 
 import model.AuthData;
 import model.GameData;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 import ui.CreateBoard;
+import websocket.ServerMessageObserver;
+import websocket.messages.*;
+import chess.ChessGame;
+import ui.CreateBoard;
 
-public class ClientMain {
+public class ClientMain implements ServerMessageObserver {
     public static void main(String[] args) {
         ClientMain client = new ClientMain(8080);
         client.run();
@@ -18,20 +21,24 @@ public class ClientMain {
     private List<GameData> games = new ArrayList<>();
     private final CreateBoard board  =  new CreateBoard();
 
-    public  ClientMain(int port) {
+    private volatile ChessGame currentGame;
+    private int currentGameID;
+    private String playerColor;
+
+    public ClientMain(int port) {
         facade = new ServerFacade(port);
     }
 
     private enum State {
         SIGNEDOUT,
         SIGNEDIN,
+        GAMEPLAY,
         QUIT
     }
 
     private State state = State.SIGNEDOUT; //  default state
     private final Scanner scanner  = new Scanner(System.in);
     private final ServerFacade facade;
-
 
     public void run() {
 
@@ -40,8 +47,10 @@ public class ClientMain {
             String input = scanner.nextLine();
             if (state == State.SIGNEDOUT) {
                 handlePreLogin(input);
-            } else { // signed in
+            } else if (state == State.SIGNEDIN) { // signed in
                 handlePostLogin(input);
+            } else {
+                handleGameplay(input);
             }
         }
     }
@@ -126,7 +135,29 @@ public class ClientMain {
         System.out.println("quit - stop playing chess");
         System.out.println("help - with possible commands");
     }
-    
+
+    private void handleGameplay(String input)  {
+        if(input.trim().isEmpty()) {
+            return;
+        }
+
+        String[] pieces = input.trim().split("\\s+");
+
+        switch (pieces[0].toLowerCase())  {
+            case "help" -> printGameplayHelp();
+            default -> System.out.println("Try another input command.");
+        }
+    }
+
+    private void printGameplayHelp() {
+        System.out.println("help - display possible  actions");
+        System.out.println("redraw - redraw the chess board");
+        System.out.println("leave - removes a user");
+        System.out.println("move <START> <END> -make a move");
+        System.out.println("resign - resign from the game");
+        System.out.println("highlight <POSITION> - highlight legal moves");
+    }
+
     private void createGame (String[] loginPieces) {
         if(loginPieces.length != 2) {
             System.out.println("Usage: create <NAME>");
@@ -181,17 +212,19 @@ public class ClientMain {
             GameData game = games.get(gameNumber - 1);
             facade.joinGame(authToken, color, game.gameID());
 
-            if(color.equals("WHITE")) {
-                board.drawWhiteBoard(game.game().getBoard());
-            } else {
-                board.drawBlackBoard(game.game().getBoard());
-            }
+            currentGameID = game.gameID();
+            playerColor  = color;
+            currentGame = null;
+
+            facade.connectToGame(authToken, currentGameID, this);
+            state = State.GAMEPLAY;
 
             System.out.println("Successfully joined the game!");
         } catch (NumberFormatException exception) {
             System.out.println("The input for the game number must be a number");
         } catch (Exception exception) {
             System.out.println("Unable to join the game!");
+            exception.printStackTrace();
         }
     }
 
@@ -209,6 +242,11 @@ public class ClientMain {
             }
 
             GameData game = games.get(gameNumber - 1);
+            currentGameID = game.gameID();
+            playerColor = "OBSERVER";
+            currentGame = null;
+            facade.connectToGame(authToken, currentGameID, this);
+            state = State.GAMEPLAY;
 
             System.out.println("Observing Game: "  + game.gameName());
             board.drawWhiteBoard(game.game().getBoard());
@@ -228,6 +266,32 @@ public class ClientMain {
             System.out.println("logout worked!");
         } catch (Exception exception) {
             System.out.println("logout did not work!");
+        }
+    }
+
+    @Override
+    public void notify(ServerMessage message) {
+        switch (message.getServerMessageType())  {
+            case LOAD_GAME -> {
+                LoadGameMessage loadGame = (LoadGameMessage) message;
+                currentGame = loadGame.getGame();
+
+                if(playerColor.equals("BLACK")) {
+                    board.drawBlackBoard(currentGame.getBoard());
+                }  else {
+                    board.drawWhiteBoard(currentGame.getBoard());
+                }
+            }
+
+            case ERROR -> {
+                ErrorMessages error = (ErrorMessages) message;
+            System.out.println(error.getErrorMessage());
+            }
+
+            case NOTIFICATION -> {
+                NotificationMessage notif = (NotificationMessage) message;
+                System.out.println(notif.getNotificationMessage());
+            }
         }
     }
 

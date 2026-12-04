@@ -5,7 +5,7 @@ import chess.*;
 public class CreateBoard {
 
     public void drawWhiteBoard(ChessBoard board) {
-        System.out.println("   a b c d e f g h");
+        System.out.println("   a  b  c  d  e  f  g  h");
 
         for (int row = 8; row >=1; row--) {
             System.out.print(row + " ");
@@ -15,7 +15,7 @@ public class CreateBoard {
             }
             System.out.println(" " + row);
         }
-        System.out.println("   a b c d e f g h");
+        System.out.println("   a  b  c  d  e  f  g  h");
     }
 
     public void drawBlackBoard(ChessBoard board) {

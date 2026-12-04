@@ -9,13 +9,18 @@ import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
 import service.*;
+import websocket.*;
+import websocket.commands.UserGameCommand;
 
 public class ServerFacade {
 
     private final String serverUrl;
     private final Gson serializer = new Gson();
+    private final int port;
+    private WebsocketCommunicator websocket;
 
     public ServerFacade(int port)  {
+        this.port = port;
         serverUrl =  "http://localhost:" + port;
     }
 
@@ -145,5 +150,12 @@ public class ServerFacade {
         if(conn.getResponseCode() !=  200) {
             throw new Exception("not able to logout");
         }
+    }
+
+    public void  connectToGame(String authToken, int gameID, ServerMessageObserver observer) throws Exception {
+        websocket =  new WebsocketCommunicator(port, observer);
+        UserGameCommand command  = new UserGameCommand(UserGameCommand.CommandType.CONNECT, authToken, gameID);
+
+        websocket.send(command);
     }
 }
