@@ -145,6 +145,7 @@ public class ClientMain implements ServerMessageObserver {
 
         switch (pieces[0].toLowerCase())  {
             case "help" -> printGameplayHelp();
+            case "redraw" -> redrawBoard();
             default -> System.out.println("Try another input command.");
         }
     }
@@ -275,12 +276,7 @@ public class ClientMain implements ServerMessageObserver {
             case LOAD_GAME -> {
                 LoadGameMessage loadGame = (LoadGameMessage) message;
                 currentGame = loadGame.getGame();
-
-                if(playerColor.equals("BLACK")) {
-                    board.drawBlackBoard(currentGame.getBoard());
-                }  else {
-                    board.drawWhiteBoard(currentGame.getBoard());
-                }
+                redrawBoard();
             }
 
             case ERROR -> {
@@ -292,6 +288,19 @@ public class ClientMain implements ServerMessageObserver {
                 NotificationMessage notif = (NotificationMessage) message;
                 System.out.println(notif.getNotificationMessage());
             }
+        }
+    }
+
+    private void redrawBoard() {
+        if (currentGame == null) {
+            System.out.println("No current game");
+            return;
+        }
+
+        if(playerColor.equals("BLACK")) {
+            board.drawBlackBoard(currentGame.getBoard());
+        }  else {
+            board.drawWhiteBoard(currentGame.getBoard());
         }
     }
 
