@@ -9,7 +9,9 @@ import ui.CreateBoard;
 import websocket.ServerMessageObserver;
 import websocket.messages.*;
 import chess.ChessGame;
-import ui.CreateBoard;
+import chess.ChessPiece;
+import chess.ChessMove;
+import chess.ChessPosition;
 
 public class ClientMain implements ServerMessageObserver {
     public static void main(String[] args) {
@@ -146,6 +148,7 @@ public class ClientMain implements ServerMessageObserver {
         switch (pieces[0].toLowerCase())  {
             case "help" -> printGameplayHelp();
             case "redraw" -> redrawBoard();
+            case "move" -> makeMove(pieces);
             default -> System.out.println("Try another input command.");
         }
     }
@@ -157,6 +160,69 @@ public class ClientMain implements ServerMessageObserver {
         System.out.println("move <START> <END> -make a move");
         System.out.println("resign - resign from the game");
         System.out.println("highlight <POSITION> - highlight legal moves");
+    }
+
+    private ChessPosition changePosition (String position) {
+        position = position.toLowerCase();
+
+        if(!position.matches("[a-h][1-8]")) {
+            throw new IllegalArgumentException("Not a valid chess position");
+        }
+
+        int col = position.charAt(0) - 'a' + 1;
+        int row = position.charAt(1) - '0';
+
+        return new ChessPosition(row, col);
+    }
+
+    private void makeMove(String[] pieces) {
+        if(pieces.length != 3) {
+            System.out.println("Usage: move <START> <END>");
+            return;
+        }
+
+        if (currentGame == null) {
+            System.out.println("There is no current game to move pieces for");
+            return;
+        }
+
+        if ("OBSERVER".equals(playerColor)) {
+            System.out.println("Game observers can't make moves");
+            return;
+        }
+
+        try {
+            ChessPosition start = changePosition(pieces[1]);
+            ChessPosition end = changePosition(pieces[2]);
+
+            ChessPiece.PieceType promotion = getPromotion(start, end);
+
+            ChessMove move = new ChessMove(start, end, promotion);
+            facade.makeMove(authToken, currentGameID, move);
+        } catch (IllegalArgumentException exc) {
+            System.out.println(exc.getMessage());
+        } catch (Exception exception) {
+            System.out.println("Not able to make the move");
+        }
+    }
+
+    private ChessPiece.PieceType getPromotion(ChessPosition start, ChessPosition end) {
+        ChessPiece piece = currentGame.getBoard().getPiece(start);
+
+        if (piece != null && piece.getPieceType() == ChessPiece.PieceType.PAWN
+                && ((piece.getTeamColor() == ChessGame.TeamColor.WHITE && end.getRow() == 8)
+        || (piece.getTeamColor() == ChessGame.TeamColor.BLACK && end.getRow() == 1))) {
+            System.out.println("Choose piece: QUEEN, ROOK, BISHOP, or KNIGHT ");
+            String pieceChoice  =  scanner.nextLine().trim().toUpperCase();
+
+
+            return switch (pieceChoice) {
+                case "QUEEN", "ROOK", "BISHOP", "KNIGHT" -> ChessPiece.PieceType.valueOf(pieceChoice);
+                default -> throw new IllegalArgumentException("Invalid piece choice");
+            };
+        }
+
+        return null;
     }
 
     private void createGame (String[] loginPieces) {
@@ -225,7 +291,6 @@ public class ClientMain implements ServerMessageObserver {
             System.out.println("The input for the game number must be a number");
         } catch (Exception exception) {
             System.out.println("Unable to join the game!");
-            exception.printStackTrace();
         }
     }
 
@@ -250,7 +315,6 @@ public class ClientMain implements ServerMessageObserver {
             state = State.GAMEPLAY;
 
             System.out.println("Observing Game: "  + game.gameName());
-            board.drawWhiteBoard(game.game().getBoard());
         }  catch (NumberFormatException exception) {
             System.out.println("The input for the game number must be a number");
         } catch (Exception exception) {

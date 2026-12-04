@@ -11,6 +11,9 @@ import java.net.URL;
 import service.*;
 import websocket.*;
 import websocket.commands.UserGameCommand;
+import websocket.commands.MakeMoveCommand;
+import chess.*;
+import java.io.IOException;
 
 public class ServerFacade {
 
@@ -156,6 +159,11 @@ public class ServerFacade {
         websocket =  new WebsocketCommunicator(port, observer);
         UserGameCommand command  = new UserGameCommand(UserGameCommand.CommandType.CONNECT, authToken, gameID);
 
+        websocket.send(command);
+    }
+
+    public void makeMove(String authToken, int gameID, ChessMove move) throws IOException {
+        MakeMoveCommand command = new MakeMoveCommand(authToken, gameID, move);
         websocket.send(command);
     }
 }
