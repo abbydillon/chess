@@ -121,38 +121,31 @@ public class WSGameHandler {
     private void makeMove (MakeMoveCommand command, Session session) throws Exception {
         AuthData authData = authDAO.getAuth(command.getAuthToken());
 
-
         if (authData == null) {
             sendError(session, "Invalid auth token");
             return;
         }
-
 
         if(command.getGameID() == null) {
             sendError(session, "Invalid game ID");
             return;
         }
 
-
         GameData game = gameDAO.getGame(command.getGameID());
-
 
         if(game == null) {
             sendError(session, "Game doesn't exist");
             return;
         }
 
-
         String username = authData.username();
         ChessGame chessGame = game.game();
-
 
         if (chessGame.isGameOver()) {
             sendError(session, "The game is over");
             return;
         }
         ChessGame.TeamColor teamColor;
-
 
         if(username.equals(game.whiteUsername())) {
             teamColor = ChessGame.TeamColor.WHITE;
@@ -163,21 +156,17 @@ public class WSGameHandler {
             return;
         }
 
-
         if (chessGame.getTeamTurn() != teamColor) {
             sendError(session, "NOT your turn yet!");
             return;
         }
 
-
         ChessMove  move = command.getMove();
-
 
         if (move == null) {
             sendError(session, "Invalid move");
             return;
         }
-
 
         try {
             chessGame.makeMove(move);
@@ -186,12 +175,9 @@ public class WSGameHandler {
             return;
         }
 
-
         ChessGame.TeamColor  nextPlayerTurn = chessGame.getTeamTurn();
 
-
         String gameStatus = null;
-
 
         if (chessGame.isInCheckmate(nextPlayerTurn)) {
             chessGame.setGameOver(true);
@@ -203,27 +189,19 @@ public class WSGameHandler {
             gameStatus = "Player " + nextPlayerTurn + " is in check.";
         }
 
-
         gameDAO.updateGame(game);
-
-
         LoadGameMessage loadGameMessage = new LoadGameMessage(chessGame);
         connections.broadcast(game.gameID(), null, serializer.toJson(loadGameMessage));
 
-
         NotificationMessage notif = new NotificationMessage(username + " moved from "  + move.getStartPosition() + " to " + move.getEndPosition());
 
-
         connections.broadcast(game.gameID(), username, serializer.toJson(notif));
-
 
         if (gameStatus != null) {
             NotificationMessage statusNotif = new NotificationMessage(gameStatus);
             connections.broadcast(game.gameID(), null, serializer.toJson(statusNotif));
-
         }
     }
-
 
     private void leave(UserGameCommand command, Session session) throws Exception {
         AuthData authData = authDAO.getAuth(command.getAuthToken());
