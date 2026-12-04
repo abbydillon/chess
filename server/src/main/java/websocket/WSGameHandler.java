@@ -1,0 +1,94 @@
+package websocket;
+import com.google.gson.Gson;
+import dataaccess.AuthDAO;
+import dataaccess.GameDAO;
+import model.AuthData;
+import model.GameData;
+import org.eclipse.jetty.websocket.api.Session;
+import websocket.commands.UserGameCommand;
+import websocket.messages.ErrorMessages;
+import websocket.messages.LoadGameMessage;
+import websocket.messages.NotificationMessage;
+
+import java.io.IOException;
+
+import static javax.management.remote.JMXConnectorFactory.connect;
+
+public class WSGameHandler {
+
+    private final AuthDAO authDAO;
+    private final GameDAO gameDAO;
+    private final Gson serializer = new Gson();
+    private final WSConnections connections = new WSConnections();
+
+    public WSGameHandler(AuthDAO authDAO, GameDAO gameDAO) {
+        this.authDAO = authDAO;
+        this.gameDAO = gameDAO;
+    }
+
+    public void handleMessage(String message, Session session) throws IOException {
+        try {
+            UserGameCommand command = serializer.fromJson(message, UserGameCommand.class);
+
+            switch (command.getCommandType()) {
+                case CONNECT -> connect(command, session);
+                default -> sendError(session, "The command  was not implemented");
+            }
+        }  catch (Exception exception) {
+            sendError(session, "Not able to do command.");
+        }
+    }
+
+    private void connect(UserGameCommand command, Session  session) throws Exception {
+
+        AuthData authData = authDAO.getAuth(command.getAuthToken());
+
+        if(authData == null) {
+            sendError(session, "Invalid auth token.");
+            return;
+        }
+
+        if(command.getGameID() == null) {
+            sendError(session, "Invalid game  ID");
+            return;
+        }
+
+        GameData game = gameDAO.getGame(command.getGameID());
+
+        if(game == null) {
+            sendError(session, "Game doesn't exist");
+            return;
+        }
+
+        String username = authData.username();
+        String playerType;
+
+        if(username.equals(game.whiteUsername())) {
+            playerType = "WHITE";
+        } else if(username.equals(game.whiteUsername())) {
+            playerType =  "BLACK";
+        } else {
+            playerType = "observer";
+        }
+
+        connections.addConnection(game.gameID(), username, session);
+
+        LoadGameMessage loadGame = new LoadGameMessage(game.game());
+
+        if(session.isOpen()) {
+            session.getRemote().sendString(serializer.toJson(loadGame));
+        }
+
+        NotificationMessage notif = new NotificationMessage("Player " + username + "joined the game as " + playerType);
+
+        connections.broadcast(game.gameID(), username, serializer.toJson(notif));
+    }
+
+    private void sendError(Session session, String message) throws IOException {
+        ErrorMessages error = new ErrorMessages("Error - " + message);
+
+        if(session.isOpen()) {
+            session.getRemote().sendString(serializer.toJson(error));
+        }
+    }
+}

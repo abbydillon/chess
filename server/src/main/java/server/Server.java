@@ -13,6 +13,7 @@ import dataaccess.sql.SqlAuthDAO;
 import dataaccess.sql.SqlUserDAO;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ErrorMessages;
+import websocket.WSGameHandler;
 
 public class Server {
 
@@ -40,7 +41,8 @@ public class Server {
         registerClearEndpoint(clearing);
         registerUserEndpoints(userService, serializer);
         registerGameEndpoints(gameService, serializer);
-        registerWebsocketEndpoint(serializer);
+        WSGameHandler handler = new WSGameHandler(authDAO, gameDAO);
+        registerWebsocketEndpoint(handler);
     }
 
     private void registerClearEndpoint(Clear clearing) {
@@ -180,19 +182,12 @@ public class Server {
         });
     }
 
-    private void registerWebsocketEndpoint(Gson serializer) {
+    private void registerWebsocketEndpoint(WSGameHandler handler) {
         javalin.ws("/ws", ws -> {ws.onConnect(ctx -> System.out.println("Websocket is connected."));
         ws.onMessage(ctx -> {
-
-            try {
-                UserGameCommand command = serializer.fromJson(ctx.message(), UserGameCommand.class);
-                System.out.println(command.getCommandType());
-
-            } catch (Exception e) {
-                ErrorMessages error = new ErrorMessages("Error ->  incorrect command.");
-                ctx.send(serializer.toJson(error));
-            }
+                    handler.handleMessage(ctx.message(), ctx.session);
         });
+
 
         ws.onClose(ctx -> {System.out.println("Websocket  disconnected.");
         });
