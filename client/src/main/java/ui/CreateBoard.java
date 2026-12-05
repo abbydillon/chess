@@ -31,11 +31,11 @@ public class CreateBoard {
 
 
     public void drawBlackBoard(ChessBoard board) {
-        drawWhiteBoard(board, null, Set.of());
+        drawBlackBoard(board, null, Set.of());
     }
 
     public void drawBlackBoard(ChessBoard board, ChessPosition selectedPos, Set<ChessPosition> moveOptions) {
-        System.out.println("   h g f e d c b a");
+        System.out.println("   h  g  f  e  d  c  b  a");
 
 
         for (int row = 1; row <=8; row++) {
@@ -47,7 +47,7 @@ public class CreateBoard {
             }
             System.out.println(" " + row);
         }
-        System.out.println("   h g f e d c b a");
+        System.out.println("   h  g  f  e  d  c  b  a");
     }
 
     public void printBoard(ChessBoard board,  int row, int col, ChessPosition selectedPos, Set<ChessPosition> moveOptions) {
